@@ -48,24 +48,11 @@ $registrationModel = new RegistrationModel($pdo);
 $authController = new AuthController($userModel);
 $seminarController = new SeminarController($seminarModel);
 
-$registrationController = new RegistrationController(
-    $registrationModel,
-    $seminarModel
-);
-
-// ==========================================
-// 7. AMBIL ROUTE
-// ==========================================
-
-$page = $_GET['page'] ?? 'beranda';
-
-$action = $_POST['action']
-    ?? $_GET['action']
-    ?? '';
-
-// ==========================================
-// 8. PROSES POST
-// ==========================================
+// 4. Tangkap parameter route
+$page = isset($_GET['page']) ? trim($_GET['page']) : 'landing_page';
+$action = isset($_POST['action']) ? trim($_POST['action']) : (isset($_GET['action']) ? trim($_GET['action']) : '');
+$role = isset($_SESSION['user']['role']) ? $_SESSION['user']['role'] : '';
+$isOrganizer = !empty($_SESSION['user']) && $role === 'penyelenggara';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -84,24 +71,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
 
         case 'store_seminar':
+            if (!$isOrganizer) {
+                header('Location: index.php?page=login');
+                exit;
+            }
             $seminarController->store();
             exit;
 
         case 'update_seminar':
+            if (!$isOrganizer) {
+                header('Location: index.php?page=login');
+                exit;
+            }
             if (method_exists($seminarController, 'update')) {
                 $seminarController->update();
             } else {
-                header('Location: index.php?page=kelola_seminar');
+                http_response_code(405);
+                echo "Aksi update seminar tidak tersedia.";
             }
             exit;
 
         case 'delete_seminar':
+            if (!$isOrganizer) {
+                header('Location: index.php?page=login');
+                exit;
+            }
             if (method_exists($seminarController, 'delete')) {
                 $seminarController->delete();
             } elseif (method_exists($seminarController, 'destroy')) {
                 $seminarController->destroy();
             } else {
-                header('Location: index.php?page=kelola_seminar');
+                http_response_code(405);
+                echo "Aksi hapus seminar tidak tersedia.";
             }
             exit;
 
