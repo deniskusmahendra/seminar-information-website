@@ -1,6 +1,12 @@
 # Untuk XAMPP/Apache: arahkan /api/... ke api/index.php
 RewriteEngine On
 
+# Blokir akses langsung ke folder sensitif (kredensial, SQL, kode internal).
+RewriteRule ^(app|config|database|docs)(/|$) - [F,L]
+
+# Blokir file yang tidak boleh diunduh publik (SQL, dokumentasi, log, env, arsip).
+RewriteRule \.(sql|md|log|ini|env|bak|zip|tar|gz|7z)$ - [F,L]
+
 # Jangan rewrite api/index.php ke dirinya sendiri (mencegah loop 500).
 RewriteCond %{REQUEST_URI} !/api/index\.php$
 RewriteRule ^api/ api/index.php [QSA,L]

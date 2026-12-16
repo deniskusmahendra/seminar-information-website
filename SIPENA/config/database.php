@@ -10,6 +10,17 @@ $dbname   = getenv('DB_NAME') ?: 'sipena_db';
 $username = getenv('DB_USER') ?: 'root';
 $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 
+// Override dari file yang tidak ikut Git
+$localConfigFile = __DIR__ . '/database.local.php';
+if (is_file($localConfigFile)) {
+    $local = require $localConfigFile;
+    $host     = $local['host']     ?? $host;
+    $port     = $local['port']     ?? $port;
+    $dbname   = $local['dbname']   ?? $dbname;
+    $username = $local['username'] ?? $username;
+    $password = $local['password'] ?? $password;
+}
+
 try {
     // Membuat koneksi ke database menggunakan PDO.
     // Informasi host, port, nama database, dan charset dimasukkan ke dalam DSN.
