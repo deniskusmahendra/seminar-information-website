@@ -1,8 +1,3 @@
-Perhatiin di baris paling atas: selector resetnya ketulis `-` (minus), bukan `*` (bintang). Kalau dibiarkan `-`, reset `margin: 0; padding: 0; box-sizing: border-box;` gak bakal jalan ke semua elemen.
-
-Berikut CSS-nya yang udah diperbaiki selector `*`-nya dan tetap pakai komentar bahasa santai:
-
-```css
 /* Reset dasar biar margin & padding bawaan browser gak bikin layout geser */
 * {
   margin: 0;

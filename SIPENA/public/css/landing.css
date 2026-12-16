@@ -267,7 +267,3 @@ body {
         padding-bottom: 18px;
     }
 }
-
-```
-
-*(Selector reset di paling atas kuubah dari `-` jadi `*` biar aturan reset-nya jalan ke semua elemen).*

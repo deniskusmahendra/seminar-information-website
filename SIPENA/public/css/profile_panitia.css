@@ -1,8 +1,3 @@
-Di bagian `RESET` masih ketulis `-` (minus), bukan `*` (bintang) — kalau dibiarkan `-`, reset `margin: 0; padding: 0; box-sizing: border-box;` gak bakal jalan ke semua elemen.
-
-Berikut CSS-nya yang udah diperbaiki selector `*`-nya dan dikasih komentar bahasa santai di tiap bagian:
-
-```css
 /* Daftarin font Open Sauce lokal buat ketebalan 400, 600, sama 700 */
 @font-face {
   font-family: 'Open Sauce';
