@@ -42,25 +42,62 @@ class SeminarController
     public function create(): void
     {
         $this->getOrganizerId();
-        $seminar = [];
+
+        // Isi ulang form pakai input terakhir kalo sebelumnya gagal validasi
+        $seminar = $this->pullOldInput();
+        require __DIR__ . '/../Views/organizers/tambah_seminar.php';
+    }
+
+    public function edit(): void
+    {
+        $organizerId = $this->getOrganizerId();
+        $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+
+        if ($id <= 0) {
+            $_SESSION['error'] = 'ID seminar tidak valid.';
+            header('Location: index.php?page=kelola_seminar');
+            exit;
+        }
+
+        // Pastikan seminar yang diedit memang milik penyelenggara yang login
+        $seminar = $this->seminarModel->findById($id, $organizerId);
+
+        if (!$seminar) {
+            $_SESSION['error'] = 'Seminar tidak ditemukan atau bukan milik Anda.';
+            header('Location: index.php?page=kelola_seminar');
+            exit;
+        }
+
+        // Kalo abis gagal validasi, timpa isian lama biar gak ke-reset
+        $oldInput = $this->pullOldInput();
+        if (!empty($oldInput)) {
+            $seminar = array_merge($seminar, $oldInput);
+        }
+
         require __DIR__ . '/../Views/organizers/tambah_seminar.php';
     }
 
     public function store(): void
     {
-        $organizerId = $this->getOrganizerId();
-
         $this->requireOrganizer();
         $data = $this->buildData('Aktif');
         $error = $this->validate($data);
 
         if ($error !== '') {
-            http_response_code(400);
-            echo $error;
-            return;
+            $_SESSION['error'] = $error;
+            $_SESSION['old_seminar'] = $data;
+            header('Location: index.php?page=tambah_seminar');
+            exit;
         }
 
-        $this->seminarModel->create($data);
+        if (!$this->seminarModel->create($data)) {
+            $_SESSION['error'] = 'Seminar gagal ditambahkan. Silakan coba lagi.';
+            $_SESSION['old_seminar'] = $data;
+            header('Location: index.php?page=tambah_seminar');
+            exit;
+        }
+
+        $_SESSION['success'] = 'Seminar berhasil ditambahkan.';
         header('Location: index.php?page=kelola_seminar');
         exit;
     }
@@ -99,13 +136,21 @@ class SeminarController
         $error = $this->validate($data);
 
         if ($error !== '') {
-            http_response_code(400);
-            echo $error;
-            return;
+            $_SESSION['error'] = $error;
+            $_SESSION['old_seminar'] = $data;
+            header('Location: index.php?page=edit_seminar&id=' . $id);
+            exit;
         }
 
-        $this->seminarModel->update($id, $data);
-        header('Location: index.php?page=kelola_seminar&updated=1');
+        if (!$this->seminarModel->update($id, $data, (int) $_SESSION['user']['id_user'])) {
+            $_SESSION['error'] = 'Seminar gagal diperbarui. Silakan coba lagi.';
+            $_SESSION['old_seminar'] = $data;
+            header('Location: index.php?page=edit_seminar&id=' . $id);
+            exit;
+        }
+
+        $_SESSION['success'] = 'Seminar berhasil diperbarui.';
+        header('Location: index.php?page=kelola_seminar');
         exit;
     }
 
@@ -121,26 +166,32 @@ class SeminarController
         $id = isset($_POST['id_seminar']) ? (int) $_POST['id_seminar'] : 0;
 
         if ($id <= 0) {
-            http_response_code(400);
-            echo "ID seminar tidak valid.";
-            return;
+            $_SESSION['error'] = 'ID seminar tidak valid.';
+            header('Location: index.php?page=kelola_seminar');
+            exit;
         }
 
         $seminar = $this->seminarModel->findById($id);
         if (!$seminar) {
-            http_response_code(404);
-            echo "Seminar tidak ditemukan.";
-            return;
+            $_SESSION['error'] = 'Seminar tidak ditemukan.';
+            header('Location: index.php?page=kelola_seminar');
+            exit;
         }
 
         if ((int) $seminar['id_penyelenggara'] !== (int) $_SESSION['user']['id_user']) {
-            http_response_code(403);
-            echo "Anda tidak memiliki akses untuk menghapus seminar ini.";
-            return;
+            $_SESSION['error'] = 'Anda tidak memiliki akses untuk menghapus seminar ini.';
+            header('Location: index.php?page=kelola_seminar');
+            exit;
         }
 
-        $this->seminarModel->delete($id);
-        header('Location: index.php?page=kelola_seminar&deleted=1');
+        if (!$this->seminarModel->delete($id, (int) $_SESSION['user']['id_user'])) {
+            $_SESSION['error'] = 'Seminar gagal dihapus. Silakan coba lagi.';
+            header('Location: index.php?page=kelola_seminar');
+            exit;
+        }
+
+        $_SESSION['success'] = 'Seminar berhasil dihapus.';
+        header('Location: index.php?page=kelola_seminar');
         exit;
     }
 
@@ -150,6 +201,15 @@ class SeminarController
             header('Location: index.php?page=login');
             exit;
         }
+    }
+
+    // Ambil input terakhir yang gagal disimpan, sekali pakai aja
+    private function pullOldInput(): array
+    {
+        $oldInput = $_SESSION['old_seminar'] ?? [];
+        unset($_SESSION['old_seminar']);
+
+        return is_array($oldInput) ? $oldInput : [];
     }
 
     private function buildData(string $defaultStatus): array
@@ -173,8 +233,24 @@ class SeminarController
 
     private function validate(array $data): string
     {
-        if ($data['nama_seminar'] === '' || $data['tanggal'] === '' || $data['lokasi'] === '') {
-            return "Nama seminar, tanggal, dan lokasi wajib diisi.";
+        if (
+            $data['nama_seminar'] === '' ||
+            $data['deskripsi'] === '' ||
+            $data['tanggal'] === '' ||
+            $data['waktu'] === '' ||
+            $data['lokasi'] === ''
+        ) {
+            return "Nama seminar, deskripsi, tanggal, waktu, dan lokasi wajib diisi.";
+        }
+
+        // Pastikan tanggal benar-benar valid dan formatnya YYYY-MM-DD
+        $tanggal = DateTime::createFromFormat('Y-m-d', $data['tanggal']);
+        if (!$tanggal || $tanggal->format('Y-m-d') !== $data['tanggal']) {
+            return "Format tanggal seminar tidak valid.";
+        }
+
+        if ((int) $data['kuota'] < 1) {
+            return "Kuota seminar minimal 1 peserta.";
         }
 
         return '';

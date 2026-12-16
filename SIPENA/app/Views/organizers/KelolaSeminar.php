@@ -9,6 +9,19 @@ $namaPanitia = ($user && !empty($user['nama'])) ? $user['nama'] : 'Panitia';
 
 // Siapin list seminar dari variabel controller; kalo gak ada ya kosongin dulu
 $seminarRows = (isset($seminars) && is_array($seminars)) ? $seminars : array();
+
+// Ambil notif sukses/error abis tambah, edit, atau hapus seminar
+$pesanSukses = '';
+if (!empty($_SESSION['success'])) {
+    $pesanSukses = $_SESSION['success'];
+    unset($_SESSION['success']);
+}
+
+$pesanError = '';
+if (!empty($_SESSION['error'])) {
+    $pesanError = $_SESSION['error'];
+    unset($_SESSION['error']);
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -99,6 +112,15 @@ $seminarRows = (isset($seminars) && is_array($seminars)) ? $seminars : array();
         </div>
         <a href="<?= $baseUrl ?>?page=tambah_seminar" class="btn-add"><span class="plus">+</span> Tambah Seminar</a>
       </div>
+
+      <!-- Notif sukses/error abis tambah, edit, atau hapus seminar -->
+      <?php if ($pesanSukses !== ''): ?>
+        <div class="alert alert-success"><?= htmlspecialchars($pesanSukses) ?></div>
+      <?php endif; ?>
+
+      <?php if ($pesanError !== ''): ?>
+        <div class="alert alert-error"><?= htmlspecialchars($pesanError) ?></div>
+      <?php endif; ?>
 
       <!-- Kotak cari judul + filter status seminar -->
       <div class="toolbar">
